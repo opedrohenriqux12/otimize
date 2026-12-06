@@ -1,5 +1,5 @@
 /* ============================================
-   OTIMIZE — Premium App Logic & Landing Screen
+   OTIMIZE — Premium App Logic
    ============================================ */
 
 // Multi-Provider Official Course Catalog Data (MEC, Alura, Udemy, Coursera)
@@ -161,8 +161,7 @@ const MEC_OFFICIAL_CATALOG = [
 
 // Application State
 let appState = {
-  isLoggedIn: false,
-  displayName: "Novo Usuário",
+  displayName: "Usuário",
   email: "",
   points: 0,
   level: 1,
@@ -235,7 +234,6 @@ function initThemeToggle() {
 document.addEventListener('DOMContentLoaded', () => {
   initThemeToggle();
   loadAppState();
-  initLandingLoginScreen();
   initTabNavigation();
   initChat();
   initPodcastPlayer();
@@ -249,176 +247,108 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-// ============================================
-// FIREBASE INITIALIZATION & CONFIGURATION
-// ============================================
-// Substitua as informações abaixo pelas chaves do seu Projeto Firebase:
-// (Firebase Console -> Configurações do Projeto -> Seus aplicativos -> Web)
-const firebaseConfig = {
-  apiKey: "AIzaSyCDCAvJqraYFAuy92xEFPS0K81qJsRua_A",
-  authDomain: "otimize-1b8ab.firebaseapp.com",
-  projectId: "otimize-1b8ab",
-  storageBucket: "otimize-1b8ab.firebasestorage.app",
-  messagingSenderId: "442977339714",
-  appId: "1:442977339714:web:3a7a0c136b891af7d5a0db"
-};
-
-// Initialize Firebase if credentials configured
-let auth = null;
-let db = null;
-
-if (typeof firebase !== 'undefined' && firebaseConfig.apiKey !== "SUA_API_KEY_AQUI") {
-  try {
-    firebase.initializeApp(firebaseConfig);
-    auth = firebase.auth();
-    db = firebase.firestore();
-    console.log("🔥 Firebase inicializado com sucesso!");
-  } catch (err) {
-    console.error("Erro ao inicializar Firebase:", err);
-  }
-}
-
-// Clear legacy local storage users on startup to start fresh with Firebase
-function clearLegacyLocalAccounts() {
-  localStorage.removeItem('otimize_registered_users');
-}
-
-// Load state from localStorage / Firebase
+// Load state from localStorage
 function loadAppState() {
-  clearLegacyLocalAccounts();
-  if (auth) {
-    // Escuta alterações de autenticação em tempo real no Firebase
-    auth.onAuthStateChanged(async (user) => {
-      if (user) {
-        try {
-          const docRef = db.collection("users").doc(user.uid);
-          const docSnap = await docRef.get();
-          if (docSnap.exists) {
-            appState = { ...appState, ...docSnap.data(), uid: user.uid, isLoggedIn: true };
-          } else {
-            appState.isLoggedIn = true;
-            appState.uid = user.uid;
-            appState.email = user.email;
-          }
-        } catch (err) {
-          console.error("Erro ao carregar dados do Firestore:", err);
-        }
-      } else {
-        appState.isLoggedIn = false;
-      }
-      checkAuthView();
-      updatePointsUI();
-      renderMyActiveCourses();
-    });
-  } else {
-    // Fallback para localStorage se Firebase não estiver configurado
-    const savedState = localStorage.getItem('otimize_app_state');
-    if (savedState) {
-      try {
-        appState = { ...appState, ...JSON.parse(savedState) };
-      } catch (e) {
-        console.error(e);
-      }
-    } else {
-      appState.activeCourses = [];
-      saveAppState();
-    }
-    checkAuthView();
-    updatePointsUI();
-    renderMyActiveCourses();
-  }
-}
-
-function getUsersDatabase() {
-  const saved = localStorage.getItem('otimize_registered_users');
-  if (saved) {
+  const savedState = localStorage.getItem('otimize_app_state');
+  if (savedState) {
     try {
-      return JSON.parse(saved);
+      const parsed = JSON.parse(savedState);
+      const { isLoggedIn, ...cleanParsed } = parsed || {};
+      appState = {
+        ...appState,
+        ...cleanParsed,
+        userPlan: {
+          ...appState.userPlan,
+          ...(cleanParsed.userPlan || {})
+        }
+      };
     } catch (e) {
-      return [];
+      console.error(e);
     }
+  } else {
+    appState.activeCourses = [];
+    saveAppState();
   }
-  return [];
+  initAppView();
+  updatePointsUI();
+  renderMyActiveCourses();
 }
 
-function checkAuthView() {
-  const landingScreen = document.getElementById('landing-screen');
+function initAppView() {
   const mainApp = document.getElementById('main-app');
+  if (mainApp) mainApp.style.display = 'flex';
 
-  if (appState.isLoggedIn) {
-    if (landingScreen) landingScreen.style.display = 'none';
-    if (mainApp) mainApp.style.display = 'flex';
+  const displayName = appState.displayName || "Usuário";
 
-    const userDisplayName = document.getElementById('user-display-name');
-    if (userDisplayName) userDisplayName.textContent = appState.displayName || "Usuário";
+  const userDisplayName = document.getElementById('user-display-name');
+  if (userDisplayName) userDisplayName.textContent = displayName;
 
-    const welcomeHeading = document.getElementById('welcome-heading');
-    if (welcomeHeading) welcomeHeading.textContent = `Olá, ${(appState.displayName || "Usuário").split(' ')[0]}! 👋`;
+  const welcomeHeading = document.getElementById('welcome-heading');
+  if (welcomeHeading) welcomeHeading.textContent = `Olá, ${displayName.split(' ')[0]}! 👋`;
 
-    const userAvatarText = document.getElementById('user-avatar-text');
-    if (userAvatarText) userAvatarText.textContent = getInitials(appState.displayName || "Usuário");
-
-    populateUserPanel();
-
-    // Show onboarding personalized plan modal ONLY on first register / if not completed
-    const onboardingModal = document.getElementById('onboarding-plan-modal');
-    const onboardingForm = document.getElementById('form-onboarding-goals');
-
-    if (onboardingModal && !appState.hasSeenPlan) {
-      onboardingModal.classList.add('visible');
-      onboardingModal.style.display = 'flex';
-      document.body.style.overflow = 'hidden';
-
-      if (onboardingForm && !onboardingForm.dataset.listenerAdded) {
-        onboardingForm.addEventListener('submit', (e) => {
-          e.preventDefault();
-          
-          const mainGoal = document.getElementById('onboard-main-goal')?.value || "Aumentar foco nos estudos";
-          const studyArea = document.getElementById('onboard-study-area')?.value || "Tecnologia & Programação (TI)";
-          const screenGoal = document.getElementById('onboard-goal-screen')?.value || "3h00m";
-          const studyGoal = document.getElementById('onboard-goal-study')?.value || "2h00m";
-          
-          const apps = [];
-          if (document.getElementById('limit-instagram')?.checked) apps.push("Instagram");
-          if (document.getElementById('limit-tiktok')?.checked) apps.push("TikTok");
-          if (document.getElementById('limit-youtube')?.checked) apps.push("YouTube Shorts");
-          if (document.getElementById('limit-twitter')?.checked) apps.push("X (Twitter)");
-
-          appState.hasSeenPlan = true;
-          appState.userPlan = {
-            mainGoal: mainGoal,
-            studyArea: studyArea,
-            screenGoal: screenGoal,
-            studyGoal: studyGoal,
-            limitedApps: apps.length > 0 ? apps : ["Nenhum app limitado"]
-          };
-
-          saveAppState();
-          populateMyPlanPage();
-          onboardingModal.classList.remove('visible');
-          onboardingModal.style.display = 'none';
-          document.body.style.overflow = '';
-          showToastNotification(`🎯 Plano personalizado salvo no seu perfil!`);
-        });
-        onboardingForm.dataset.listenerAdded = 'true';
-      }
-    } else if (onboardingModal) {
-      onboardingModal.classList.remove('visible');
-      onboardingModal.style.display = 'none';
-      document.body.style.overflow = '';
+  const userAvatarText = document.getElementById('user-avatar-text');
+  if (userAvatarText) {
+    if (appState.avatar) {
+      userAvatarText.innerHTML = `<img src="${appState.avatar}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+    } else {
+      userAvatarText.textContent = getInitials(displayName);
     }
-    populateMyPlanPage();
-  } else {
-    if (landingScreen) landingScreen.style.display = 'flex';
-    if (mainApp) mainApp.style.display = 'none';
   }
+
+  populateUserPanel();
+
+  // Show onboarding personalized plan modal ONLY on first access / if not completed
+  const onboardingModal = document.getElementById('onboarding-plan-modal');
+  const onboardingForm = document.getElementById('form-onboarding-goals');
+
+  if (onboardingModal && !appState.hasSeenPlan) {
+    onboardingModal.classList.add('visible');
+    onboardingModal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+
+    if (onboardingForm && !onboardingForm.dataset.listenerAdded) {
+      onboardingForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        
+        const mainGoal = document.getElementById('onboard-main-goal')?.value || "Aumentar foco nos estudos";
+        const studyArea = document.getElementById('onboard-study-area')?.value || "Tecnologia & Programação (TI)";
+        const screenGoal = document.getElementById('onboard-goal-screen')?.value || "3h00m";
+        const studyGoal = document.getElementById('onboard-goal-study')?.value || "2h00m";
+        
+        const apps = [];
+        if (document.getElementById('limit-instagram')?.checked) apps.push("Instagram");
+        if (document.getElementById('limit-tiktok')?.checked) apps.push("TikTok");
+        if (document.getElementById('limit-youtube')?.checked) apps.push("YouTube Shorts");
+        if (document.getElementById('limit-twitter')?.checked) apps.push("X (Twitter)");
+
+        appState.hasSeenPlan = true;
+        appState.userPlan = {
+          mainGoal: mainGoal,
+          studyArea: studyArea,
+          screenGoal: screenGoal,
+          studyGoal: studyGoal,
+          limitedApps: apps.length > 0 ? apps : ["Nenhum app limitado"]
+        };
+
+        saveAppState();
+        populateMyPlanPage();
+        onboardingModal.classList.remove('visible');
+        onboardingModal.style.display = 'none';
+        document.body.style.overflow = '';
+        showToastNotification(`🎯 Plano personalizado salvo no seu perfil!`);
+      });
+      onboardingForm.dataset.listenerAdded = 'true';
+    }
+  } else if (onboardingModal) {
+    onboardingModal.classList.remove('visible');
+    onboardingModal.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+  populateMyPlanPage();
 }
 
 function saveAppState() {
   localStorage.setItem('otimize_app_state', JSON.stringify(appState));
-  if (appState.isLoggedIn && appState.email) {
-    saveUserToDatabase(appState);
-  }
   updatePointsUI();
 }
 
@@ -432,6 +362,11 @@ function updatePointsUI() {
   const currentLevelBasePts = (level - 1) * 500;
   const progressPct = level === 1 && pts === 0 ? 0 : Math.min(100, Math.round(((pts - currentLevelBasePts) / 500) * 100));
   const levelTitle = getLevelTitle(level);
+
+  const sidebarUserLevel = document.getElementById('sidebar-user-level');
+  if (sidebarUserLevel) {
+    sidebarUserLevel.textContent = `Nível ${level} — ${levelTitle}`;
+  }
 
   // Hero points count
   const heroPoints = document.getElementById('hero-points-count');
@@ -494,206 +429,6 @@ function getLevelTitle(level) {
   if (level <= 7) return 'Guardião do Foco';
   return 'Mestre da Mente';
 }
-
-async function saveUserToDatabase(user) {
-  // Salva no Firestore se o Firebase estiver ativo
-  if (db && auth && auth.currentUser) {
-    try {
-      await db.collection("users").doc(auth.currentUser.uid).set(user, { merge: true });
-    } catch (err) {
-      console.error("Erro ao salvar dados no Firestore:", err);
-    }
-  }
-  
-  // Salva localmente também
-  const users = getUsersDatabase();
-  const index = users.findIndex(u => u.email.toLowerCase() === user.email.toLowerCase());
-  if (index !== -1) {
-    users[index] = { ...users[index], ...user };
-  } else {
-    users.push(user);
-  }
-  localStorage.setItem('otimize_registered_users', JSON.stringify(users));
-}
-
-/* ---------- LANDING LOGIN SCREEN LOGIC ---------- */
-function initLandingLoginScreen() {
-  const tabLogin = document.getElementById('landing-tab-login');
-  const tabRegister = document.getElementById('landing-tab-register');
-  const formLogin = document.getElementById('form-landing-login');
-  const formRegister = document.getElementById('form-landing-register');
-  const logoutBtn = document.getElementById('btn-user-logout');
-
-  // Password Visibility Toggle Handler (Mostrar/Ocultar Senha)
-  document.querySelectorAll('.btn-toggle-pwd').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const targetId = btn.getAttribute('data-target');
-      const input = document.getElementById(targetId);
-      if (input) {
-        const isPwd = input.getAttribute('type') === 'password';
-        input.setAttribute('type', isPwd ? 'text' : 'password');
-        btn.innerHTML = isPwd 
-          ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>` 
-          : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
-      }
-    });
-  });
-
-  if (tabLogin && tabRegister) {
-    tabLogin.addEventListener('click', () => {
-      tabLogin.classList.add('active');
-      tabRegister.classList.remove('active');
-      formLogin.style.display = 'block';
-      formRegister.style.display = 'none';
-    });
-
-    tabRegister.addEventListener('click', () => {
-      tabRegister.classList.add('active');
-      tabLogin.classList.remove('active');
-      formRegister.style.display = 'block';
-      formLogin.style.display = 'none';
-    });
-  }
-
-  if (formLogin) {
-    formLogin.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = document.getElementById('landing-login-email').value.trim();
-      const password = document.getElementById('landing-login-password').value;
-
-      if (!email || !password) return;
-
-      if (auth) {
-        try {
-          const rememberMe = document.getElementById('remember-me-checkbox')?.checked ?? true;
-          const persistenceMode = rememberMe 
-            ? firebase.auth.Auth.Persistence.LOCAL 
-            : firebase.auth.Auth.Persistence.SESSION;
-
-          await auth.setPersistence(persistenceMode);
-
-          // 1. Tenta Login Direto no Firebase
-          const userCredential = await auth.signInWithEmailAndPassword(email, password);
-          const user = userCredential.user;
-          const docSnap = await db.collection("users").doc(user.uid).get();
-          if (docSnap.exists) {
-            appState = { ...appState, ...docSnap.data(), uid: user.uid, isLoggedIn: true };
-          } else {
-            appState = { ...appState, email: user.email, uid: user.uid, isLoggedIn: true };
-          }
-          saveAppState();
-          checkAuthView();
-          showToastNotification(`Bem-vindo(a) de volta, ${(appState.displayName || "Usuário").split(' ')[0]}!`);
-          return;
-        } catch (err) {
-          console.warn("Firebase Login Exception, attempting local fallback:", err);
-          if (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
-            showToastNotification('Senha ou e-mail incorretos. Verifique os dados digitados.', true);
-            return;
-          }
-        }
-      }
-
-      // LocalStorage Fallback
-      const users = getUsersDatabase();
-      const foundUser = users.find(u => u.email.toLowerCase() === email.toLowerCase());
-
-      if (!foundUser) {
-        showToastNotification('E-mail não encontrado. Crie uma conta para acessar.', true);
-        return;
-      }
-
-      if (foundUser.password !== password) {
-        showToastNotification('Senha incorreta. Tente novamente.', true);
-        return;
-      }
-
-      appState = { ...appState, ...foundUser, isLoggedIn: true };
-      saveAppState();
-      checkAuthView();
-      showToastNotification(`Bem-vindo(a) de volta, ${appState.displayName.split(' ')[0]}!`);
-    });
-  }
-
-  if (formRegister) {
-    formRegister.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = document.getElementById('landing-reg-name').value.trim();
-      const email = document.getElementById('landing-reg-email').value.trim();
-      const password = document.getElementById('landing-reg-password').value;
-
-      if (!name || !email || !password) return;
-
-      if (password.length < 6) {
-        showToastNotification('A senha deve ter no mínimo 6 caracteres.', true);
-        return;
-      }
-
-      const newUser = {
-        displayName: name,
-        email: email,
-        points: 0,
-        level: 1,
-        activeCourses: [],
-        hasSeenPlan: false,
-        bio: "",
-        avatar: ""
-      };
-
-      if (auth) {
-        try {
-          const userCredential = await auth.createUserWithEmailAndPassword(email, password);
-          const user = userCredential.user;
-          newUser.uid = user.uid;
-          await db.collection("users").doc(user.uid).set(newUser);
-          appState = { ...appState, ...newUser, isLoggedIn: true };
-          saveAppState();
-          checkAuthView();
-          showToastNotification(`Conta criada com sucesso! Olá, ${name.split(' ')[0]}!`);
-          return;
-        } catch (err) {
-          console.warn("Firebase Register Exception, fallbacking to local creation:", err);
-          if (err.code === 'auth/email-already-in-use') {
-            showToastNotification('Este e-mail já está cadastrado. Faça login!', true);
-            return;
-          }
-        }
-      }
-
-      // LocalStorage Fallback (ALWAYS succeeds if Firebase is unconfigured or blocked)
-      const users = getUsersDatabase();
-      const existingUser = users.find(u => u.email.toLowerCase() === email.toLowerCase());
-
-      if (existingUser) {
-        showToastNotification('Este e-mail já está cadastrado. Faça login!', true);
-        return;
-      }
-
-      saveUserToDatabase({ ...newUser, password: password });
-
-      appState = { ...appState, ...newUser, isLoggedIn: true };
-      saveAppState();
-      checkAuthView();
-      showToastNotification(`Conta criada com sucesso! Olá, ${name.split(' ')[0]}!`);
-    });
-  }
-
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', async () => {
-      if (auth) {
-        try {
-          await auth.signOut();
-        } catch (e) {
-          console.error(e);
-        }
-      }
-      appState.isLoggedIn = false;
-      saveAppState();
-      checkAuthView();
-    });
-  }
-}
-
 /* ---------- TAB NAVIGATION SYSTEM ---------- */
 function initTabNavigation() {
   const navTriggers = document.querySelectorAll('[data-page]');
@@ -807,7 +542,7 @@ function populateMyPlanPage() {
 
 
 function getInitials(name) {
-  if (!name) return "LC";
+  if (!name) return "US";
   const parts = name.trim().split(' ');
   if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
   return name.slice(0, 2).toUpperCase();
@@ -1660,7 +1395,6 @@ function populateUserPanel() {
 function initUserPanel() {
   const formProfile = document.getElementById('form-user-profile');
   const formGoals = document.getElementById('form-user-goals');
-  const formPassword = document.getElementById('form-user-password');
 
   if (formProfile) {
     const avatarClickable = document.getElementById('avatar-clickable-wrap');
@@ -1701,7 +1435,7 @@ function initUserPanel() {
       const newEmail = document.getElementById('profile-email').value.trim();
 
       if (newName) appState.displayName = newName;
-      if (newEmail) appState.email = newEmail;
+      appState.email = newEmail;
 
 // Save bio
 const newBio = document.getElementById('profile-bio').value.trim();
@@ -1716,6 +1450,7 @@ if (avatarInput && avatarInput.files && avatarInput.files[0]) {
     appState.avatar = e.target.result;
     saveAppState();
     populateUserPanel();
+    initAppView();
     showToastNotification('✅ Perfil e preferências salvos com sucesso!');
   };
   reader.readAsDataURL(file);
@@ -1724,7 +1459,7 @@ if (avatarInput && avatarInput.files && avatarInput.files[0]) {
 }
 
       saveAppState();
-      checkAuthView();
+      initAppView();
       showToastNotification('✅ Perfil e preferências salvos com sucesso!');
     });
   }
@@ -1734,24 +1469,6 @@ if (avatarInput && avatarInput.files && avatarInput.files[0]) {
       e.preventDefault();
       saveAppState();
       showToastNotification('🎯 Metas personalizadas atualizadas com sucesso!');
-    });
-  }
-
-  if (formPassword) {
-    formPassword.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const pwdNew = document.getElementById('pwd-new').value;
-      const pwdConfirm = document.getElementById('pwd-confirm').value;
-
-      if (pwdNew !== pwdConfirm) {
-        showToastNotification('⚠️ As senhas digitadas não coincidem. Tente novamente.', true);
-        return;
-      }
-
-      document.getElementById('pwd-current').value = '';
-      document.getElementById('pwd-new').value = '';
-      document.getElementById('pwd-confirm').value = '';
-      showToastNotification('🔒 Senha alterada com sucesso!');
     });
   }
 }
@@ -1867,6 +1584,7 @@ document.addEventListener('DOMContentLoaded', () => {
       appState.avatar = '';
       saveAppState();
       populateUserPanel();
+      initAppView();
       closeModal();
       showToastNotification('🗑️ Foto de perfil removida.');
     });
@@ -1899,6 +1617,7 @@ document.addEventListener('DOMContentLoaded', () => {
         appState.avatar = editedDataUrl;
         saveAppState();
         populateUserPanel();
+        initAppView();
 
         closeModal();
         showToastNotification('✨ Foto de perfil atualizada com sucesso!');

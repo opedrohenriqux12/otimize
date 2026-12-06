@@ -83,134 +83,6 @@ body::before {
   pointer-events: none;
 }
 
-/* ═══════════════════════════════════════════════
-   LANDING LOGIN SCREEN (Ultra Premium)
-   ═══════════════════════════════════════════════ */
-.landing-screen {
-  position: fixed;
-  inset: 0;
-  z-index: 999;
-  background: var(--surface-0);
-  background-image: 
-    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 28px 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  overflow-y: auto;
-}
-
-.landing-container {
-  width: 100%;
-  max-width: 420px;
-  background: rgba(18, 18, 24, 0.85);
-  backdrop-filter: blur(32px) saturate(1.4);
-  -webkit-backdrop-filter: blur(32px) saturate(1.4);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-top: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: var(--radius-xl);
-  padding: 38px 32px;
-  box-shadow: var(--shadow-elevated);
-  position: relative;
-  overflow: hidden;
-}
-
-.landing-container::before {
-  content: '';
-  position: absolute; top: -100px; left: 50%; transform: translateX(-50%);
-  width: 250px; height: 200px;
-  background: radial-gradient(ellipse at center, rgba(16, 185, 129, 0.15) 0%, transparent 70%);
-  pointer-events: none;
-}
-
-.landing-brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  margin-bottom: 28px;
-}
-
-.landing-logo {
-  width: 48px; height: 48px;
-  background: linear-gradient(180deg, #10B981 0%, #059669 100%);
-  border-radius: 12px;
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 800; font-size: 1.375rem;
-  color: #050508;
-  margin-bottom: 14px;
-  box-shadow: 0 4px 20px rgba(16, 185, 129, 0.3), inset 0 1px 0 rgba(255,255,255,0.3);
-}
-
-.landing-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  margin-bottom: 4px;
-  color: #FAFAFA;
-}
-
-.landing-title span {
-  color: var(--primary);
-}
-
-.landing-slogan {
-  font-size: 0.8125rem;
-  color: var(--text-secondary);
-}
-
-.landing-tabs {
-  display: flex;
-  gap: 4px;
-  background: rgba(0, 0, 0, 0.35);
-  padding: 4px;
-  border-radius: var(--radius-sm);
-  margin-bottom: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.landing-tab {
-  flex: 1;
-  padding: 9px 12px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  border-radius: var(--radius-xs);
-  transition: all 0.2s var(--ease);
-  cursor: pointer;
-  text-align: center;
-}
-
-.landing-tab.active {
-  background: rgba(255, 255, 255, 0.08);
-  color: #FAFAFA;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.landing-features {
-  display: flex;
-  justify-content: space-around;
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.landing-feat {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.landing-feat svg {
-  color: var(--primary);
-  opacity: 0.9;
-}
-
 /* ─── Typography & Form Controls ─── */
 h1 { font-size: 1.75rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.035em; color: #FAFAFA; }
 h2 { font-size: 1.3125rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.025em; color: #FAFAFA; }
@@ -971,19 +843,6 @@ h4 { font-size: 0.875rem; font-weight: 600; line-height: 1.4; letter-spacing: -0
     radial-gradient(circle 900px at 50% 90%, rgba(16, 185, 129, 0.03), transparent 50%);
 }
 
-[data-theme="light"] .landing-screen {
-  background: #F8FAFC;
-  background-image: radial-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px);
-}
-
-[data-theme="light"] .landing-container {
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-top: 1px solid rgba(255, 255, 255, 1);
-  box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05);
-}
-
-[data-theme="light"] .landing-title,
 [data-theme="light"] h1,
 [data-theme="light"] h2,
 [data-theme="light"] h3,
@@ -991,18 +850,6 @@ h4 { font-size: 0.875rem; font-weight: 600; line-height: 1.4; letter-spacing: -0
 [data-theme="light"] .stat-value,
 [data-theme="light"] .rewards-points {
   color: #0F172A;
-}
-
-[data-theme="light"] .landing-tabs {
-  background: #F1F5F9;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-}
-
-[data-theme="light"] .landing-tab.active {
-  background: #FFFFFF;
-  color: #0F172A;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-  border: 1px solid rgba(0, 0, 0, 0.06);
 }
 
 [data-theme="light"] .sidebar {
